@@ -56,8 +56,18 @@ export function seedWeight(h: HistoryItem, today = new Date()): number {
   const base = r - 3 + (h.liked ? 0.5 : 0);
   if (!h.lastWatched) return base * 0.5;
   const ageDays = (today.getTime() - new Date(h.lastWatched).getTime()) / 86_400_000;
-  const recency = ageDays <= 365 ? 1 : ageDays <= 3 * 365 ? 0.7 : 0.5;
-  return base * recency;
+  return base * recencyFactor(ageDays);
+}
+
+/** Recency tiers for seed weighting: the first tier a watch falls inside wins. */
+const RECENCY_TIERS = [
+  { maxDays: 3 * 365, factor: 0.7 },
+  { maxDays: 365, factor: 1 },
+];
+const STALE_FACTOR = 0.5;
+
+export function recencyFactor(ageDays: number): number {
+  return RECENCY_TIERS.find((t) => ageDays <= t.maxDays)?.factor ?? STALE_FACTOR;
 }
 
 export type Candidate = {
@@ -128,9 +138,14 @@ export function scoreCandidate(c: Candidate, taste: TasteProfile): ScoreBreakdow
   };
 }
 
+/**
+ * Star glyphs for a rating on TMDB's 10-point scale (Letterboxd 0–5 ratings are
+ * stored doubled by callers), so TMDB vote averages can share the same display.
+ */
 export function stars(r: number | null): string {
   if (r === null) return "";
-  return "★".repeat(Math.floor(r)) + (r % 1 ? "½" : "");
+  const outOfFive = r / 2;
+  return "★".repeat(Math.floor(outOfFive)) + (outOfFive % 1 ? "½" : "");
 }
 
 /** Plain-language reason used when Claude isn't configured (and as context for Claude). */
@@ -140,7 +155,7 @@ export function templateReason(c: Candidate, taste: TasteProfile): string {
   const topSeeds = [...c.seeds].sort((a, b) => b.weight - a.weight).slice(0, 2);
   if (topSeeds.length) {
     parts.push(
-      `because you loved ${listJoin(topSeeds.map((s) => `${s.name}${s.rating ? ` (${stars(s.rating)})` : ""}`))}`,
+      `because you loved ${listJoin(topSeeds.map((s) => `${s.name}${s.rating ? ` (${stars(s.rating * 2)})` : ""}`))}`,
     );
   }
   const fav = (c.people ?? [])
