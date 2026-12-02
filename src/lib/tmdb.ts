@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import type { DB } from "@/db";
 import { titles, type MediaType, type Person, type Provider } from "@/db/schema";
+import { fetchWithRetry } from "./http";
 
 // TMDB_BASE_URL lets local end-to-end tests point at a mock server.
 const BASE = process.env.TMDB_BASE_URL ?? "https://api.themoviedb.org/3";
@@ -21,15 +22,9 @@ async function tmdb<T>(path: string, params: Record<string, string | number | un
   if (key.startsWith("ey")) headers.authorization = `Bearer ${key}`;
   else url.searchParams.set("api_key", key);
 
-  for (let attempt = 0; ; attempt++) {
-    const res = await fetch(url, { headers, cache: "no-store" });
-    if (res.status === 429 && attempt < 3) {
-      await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
-      continue;
-    }
-    if (!res.ok) throw new Error(`TMDB ${path} → ${res.status}`);
-    return (await res.json()) as T;
-  }
+  const res = await fetchWithRetry(url, { headers, cache: "no-store" });
+  if (!res.ok) throw new Error(`TMDB ${path} → ${res.status}`);
+  return (await res.json()) as T;
 }
 
 export type SearchHit = {
