@@ -96,7 +96,7 @@ async function Admin() {
 
         <Section title="Letterboxd">
           <p className="mb-3 text-sm text-muted">
-            New diary entries sync from your RSS feed every 6 hours. For your full history, upload the export zip from
+            New diary entries sync from your RSS feed once a day (use Sync RSS now for anything newer). For your full history, upload the export zip from
             Letterboxd → Settings → Data → Export your data.
           </p>
           <div className="flex flex-col gap-4">

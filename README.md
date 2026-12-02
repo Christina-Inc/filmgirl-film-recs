@@ -2,7 +2,7 @@
 
 A personal "what to watch next" site. It blends:
 
-- **Letterboxd**: diary entries sync from the public RSS feed every 6 hours; the full history comes in by uploading the "Export your data" zip.
+- **Letterboxd**: diary entries sync from the public RSS feed once a day (or on demand from admin); the full history comes in by uploading the "Export your data" zip.
 - **Serializd**: imported from a CSV or pasted lines. Serializd has no public API and its site is behind a Cloudflare bot check, so automated sync isn't possible.
 - **TMDB**: metadata, posters, where to stream, and similar/recommended titles.
 - **Friends**: anyone with the link can recommend a title at `/recommend`; recs wait in an approval queue in `/admin`.
@@ -37,7 +37,7 @@ npm run build
 1. Create a Neon database and set `DATABASE_URL`, then run `npm run db:migrate`.
 2. Create a GitHub OAuth app with callback `https://<your-domain>/api/auth/callback`; set `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`, and `OWNER_GITHUB_LOGIN`.
 3. Set `SESSION_SECRET` (`openssl rand -base64 32`), `CRON_SECRET`, `TMDB_API_KEY`, `ANTHROPIC_API_KEY`, `LETTERBOXD_USERNAME`.
-4. Import the repo in Vercel. `vercel.json` schedules `/api/cron/sync` (every 6h) and `/api/cron/recs` (daily).
+4. Import the repo in Vercel. `vercel.json` schedules `/api/cron/sync` daily at 07:00 UTC and `/api/cron/recs` at 09:00 UTC, so picks regenerate after the sync. Both are daily, which fits Vercel's Hobby plan.
 5. Sign in at `/admin`, upload your Letterboxd export, import Serializd shows, and hit **Regenerate picks**.
 
 After changing `src/db/schema.ts`, run `npm run db:generate` and commit the new file in `drizzle/`.
