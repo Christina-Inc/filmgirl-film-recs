@@ -4,6 +4,7 @@ import { getRequestDb } from "@/db";
 import { isOwner } from "@/lib/auth";
 import { getFeed, getLastGenerated, type FeedSource, type FeedType } from "@/lib/queries";
 import { RecCard } from "@/components/RecCard";
+import { LENGTHS, matchesLength, parseLength } from "@/lib/runtime";
 
 const SOURCES: { key: FeedSource; label: string }[] = [
   { key: "all", label: "Top picks" },
@@ -16,7 +17,7 @@ const TYPES: { key: FeedType; label: string }[] = [
   { key: "tv", label: "TV" },
 ];
 
-type Params = { source?: string; type?: string; on?: string };
+type Params = { source?: string; type?: string; on?: string; len?: string };
 
 function href(current: Params, patch: Params) {
   const next = { ...current, ...patch };
@@ -24,6 +25,7 @@ function href(current: Params, patch: Params) {
   if (next.source && next.source !== "all") sp.set("source", next.source);
   if (next.type && next.type !== "all") sp.set("type", next.type);
   if (next.on) sp.set("on", next.on);
+  if (next.len && next.type === "movie") sp.set("len", next.len);
   const s = sp.toString();
   return s ? `/?${s}` : "/";
 }
@@ -53,8 +55,12 @@ async function Feed({ searchParams }: { searchParams: Promise<Params> }) {
   const providerCounts = new Map<string, number>();
   for (const i of typed) for (const p of i.providers) providerCounts.set(p.name, (providerCounts.get(p.name) ?? 0) + 1);
   const providers = [...providerCounts].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([n]) => n);
-  const shown = params.on ? typed.filter((i) => i.providers.some((p) => p.name === params.on)) : typed;
-  const current = { source, type, on: params.on };
+  // Length only means something for films; TV runtimes are per episode.
+  const len = type === "movie" ? parseLength(params.len) : undefined;
+  const shown = typed
+    .filter((i) => !params.on || i.providers.some((p) => p.name === params.on))
+    .filter((i) => matchesLength(i.runtime, len));
+  const current = { source, type, on: params.on, len };
 
   return (
     <>
@@ -78,6 +84,16 @@ async function Feed({ searchParams }: { searchParams: Promise<Params> }) {
             {providers.map((p) => (
               <Chip key={p} active={params.on === p} href={href(current, { on: params.on === p ? undefined : p })}>
                 {p}
+              </Chip>
+            ))}
+          </div>
+        )}
+        {type === "movie" && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-muted">Length</span>
+            {LENGTHS.map((l) => (
+              <Chip key={l.key} active={len === l.key} href={href(current, { len: len === l.key ? undefined : l.key })}>
+                {l.label}
               </Chip>
             ))}
           </div>
