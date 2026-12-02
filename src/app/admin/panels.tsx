@@ -2,6 +2,7 @@
 
 import { useActionState, useState, useTransition } from "react";
 import {
+  clearDismissals,
   importLetterboxdZip,
   importSerializd,
   logWatch,
@@ -36,6 +37,10 @@ function ButtonAction({ run, label, busy }: { run: () => Promise<ActionState>; l
 
 export function GenerateButton() {
   return <ButtonAction run={regenerate} label="Regenerate picks" busy="Thinking… (up to a minute)" />;
+}
+
+export function ClearDismissalsButton() {
+  return <ButtonAction run={clearDismissals} label="Start fresh" busy="Clearing…" />;
 }
 
 export function SyncButton() {

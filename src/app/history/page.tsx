@@ -45,7 +45,7 @@ async function Diary() {
                   {w.name}
                 </Link>
                 {w.year && <span className="text-sm text-muted">{w.year}</span>}
-                <span className="text-gold">{stars(w.rating)}</span>
+                <span className="text-gold">{stars(w.rating === null ? null : w.rating * 2)}</span>
                 {w.liked && <span className="text-accent">♥</span>}
                 {w.rewatch && <span className="text-xs text-muted">rewatch</span>}
               </div>

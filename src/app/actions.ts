@@ -213,6 +213,16 @@ export async function dismissTitle(titleId: number) {
   revalidatePath("/");
 }
 
+/** Admin "start fresh" button: bring back every dismissed title and drop the current feed. */
+export async function clearDismissals(): Promise<ActionState> {
+  const db = await getDb();
+  await db.delete(dismissals);
+  await db.delete(recommendations);
+  revalidatePath("/");
+  revalidatePath("/admin");
+  return { ok: true, message: "Cleared dismissals. Regenerate to rebuild the feed." };
+}
+
 export async function setHistoryPublic(value: boolean) {
   await requireOwner();
   await setSetting(await getDb(), "historyPublic", value);
