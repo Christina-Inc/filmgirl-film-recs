@@ -21,7 +21,10 @@ Do not do the deep investigation yourself. Delegate it to sub-agents with `code_
 ## Step 1: Plan
 
 Read the diff. Write one research question for each of the four areas below. Each question
-must name the specific changed files and functions the sub-agent should examine.
+must name the specific changed files and functions the sub-agent should examine. Write neutral questions: name the files, functions, and what to examine, but never state
+or hint at a suspected bug, expected value, or line where a problem might be. The
+sub-agents must find problems on their own. Do not investigate the code yourself before
+delegating.
 
 ## Step 2: Delegate in parallel
 
