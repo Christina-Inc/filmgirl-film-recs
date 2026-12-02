@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getRequestDb } from "@/db";
 import { isOwner } from "@/lib/auth";
-import { getLastGenerated, getPendingFriendRecs, getStats } from "@/lib/queries";
+import { getFriendTrackRecords, getLastGenerated, getPendingFriendRecs, getStats } from "@/lib/queries";
 import { getSetting, recentRuns } from "@/lib/sync";
 import { Poster } from "@/components/Poster";
 import {
@@ -41,12 +41,13 @@ async function Admin() {
     );
   }
   const db = await getRequestDb();
-  const [pending, runs, stats, generated, historyPublic] = await Promise.all([
+  const [pending, runs, stats, generated, historyPublic, friendTracks] = await Promise.all([
     getPendingFriendRecs(db),
     recentRuns(db),
     getStats(db),
     getLastGenerated(db),
     getSetting(db, "historyPublic", false),
+    getFriendTrackRecords(db),
   ]);
   const missing = [
     !process.env.TMDB_API_KEY && "TMDB_API_KEY",
@@ -91,6 +92,33 @@ async function Admin() {
                 </li>
               ))}
             </ul>
+          )}
+        </Section>
+
+        <Section title="Friend track records">
+          {friendTracks.length === 0 ? (
+            <p className="text-sm text-muted">Approve a few friend recs to see whose picks land.</p>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead className="text-xs uppercase text-muted">
+                <tr>
+                  <th className="py-2 pr-4">Friend</th>
+                  <th className="py-2 pr-4">Recs</th>
+                  <th className="py-2 pr-4">Watched</th>
+                  <th className="py-2">Avg rating</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {friendTracks.map((f) => (
+                  <tr key={f.name}>
+                    <td className="py-2 pr-4 text-friend">{f.name}</td>
+                    <td className="py-2 pr-4">{f.recommended}</td>
+                    <td className="py-2 pr-4">{f.watched}</td>
+                    <td className="py-2">{f.avgRating === null ? <span className="text-muted">—</span> : `${f.avgRating}★`}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
         </Section>
 

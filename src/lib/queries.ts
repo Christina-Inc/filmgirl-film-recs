@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, notExists, sql } from "drizzle-orm";
 import type { DB } from "@/db";
+import { summarizeFriends } from "./friends";
 import { dismissals, friendRecs, recommendations, titles, watches, watchlist, type Provider } from "@/db/schema";
 
 export type FeedSource = "all" | "friends" | "watchlist";
@@ -171,4 +172,18 @@ export async function getTitleByTmdb(db: DB, tmdbId: number, mediaType: "movie" 
     .where(and(eq(friendRecs.titleId, t.id), eq(friendRecs.status, "approved")));
   const myWatches = await db.select().from(watches).where(eq(watches.titleId, t.id)).orderBy(desc(watches.watchedOn));
   return { title: t, rec: rec ?? null, friends, watches: myWatches };
+}
+
+/** How each friend's approved recs have landed: count, how many were watched, and the average rating given. */
+export async function getFriendTrackRecords(db: DB) {
+  const rows = await db
+    .select({
+      friendName: friendRecs.friendName,
+      titleId: friendRecs.titleId,
+      rating: sql<number | null>`(select avg(${watches.rating})::real from ${watches} where ${watches.titleId} = ${friendRecs.titleId})`,
+      watched: sql<boolean>`exists (select 1 from ${watches} where ${watches.titleId} = ${friendRecs.titleId})`,
+    })
+    .from(friendRecs)
+    .where(eq(friendRecs.status, "approved"));
+  return summarizeFriends(rows);
 }
