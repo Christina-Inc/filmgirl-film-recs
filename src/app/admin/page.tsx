@@ -6,6 +6,7 @@ import { getLastGenerated, getPendingFriendRecs, getStats } from "@/lib/queries"
 import { getSetting, recentRuns } from "@/lib/sync";
 import { Poster } from "@/components/Poster";
 import {
+  ClearDismissalsButton,
   GenerateButton,
   HistoryToggle,
   LetterboxdImport,
@@ -68,7 +69,10 @@ async function Admin() {
           <p className="mb-4 text-sm text-muted">
             {stats.films} films and {stats.shows} shows logged. Picks regenerate nightly; run it now after a big import.
           </p>
-          <GenerateButton />
+          <div className="flex flex-wrap gap-3">
+            <GenerateButton />
+            <ClearDismissalsButton />
+          </div>
         </Section>
 
         <Section title={`Friend recs${pending.length ? ` (${pending.length})` : ""}`}>
