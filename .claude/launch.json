@@ -1,0 +1,20 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "port": 3000
+    },
+    {
+      "name": "dev-mock",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "node scripts/mock-tmdb.mjs & TMDB_BASE_URL=http://localhost:4010 TMDB_API_KEY=mock OWNER_GITHUB_LOGIN=filmgirl DEV_OWNER_LOGIN=filmgirl PGLITE_DIR=.data/e2e CRON_SECRET=local-cron LETTERBOXD_USERNAME= ANTHROPIC_API_KEY= npx next dev -p 3001"
+      ],
+      "port": 3001
+    }
+  ]
+}

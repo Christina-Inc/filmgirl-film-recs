@@ -3,7 +3,8 @@ import { and, eq } from "drizzle-orm";
 import type { DB } from "@/db";
 import { titles, type MediaType, type Person, type Provider } from "@/db/schema";
 
-const BASE = "https://api.themoviedb.org/3";
+// TMDB_BASE_URL lets local end-to-end tests point at a mock server.
+const BASE = process.env.TMDB_BASE_URL ?? "https://api.themoviedb.org/3";
 
 const REGION = process.env.TMDB_REGION ?? "US";
 const DETAILS_TTL_MS = 14 * 24 * 60 * 60 * 1000;

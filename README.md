@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# filmgirl recs
 
-## Getting Started
+A personal "what to watch next" site. It blends:
 
-First, run the development server:
+- **Letterboxd**: diary entries sync from the public RSS feed every 6 hours; the full history comes in by uploading the "Export your data" zip.
+- **Serializd**: imported from a CSV or pasted lines. Serializd has no public API and its site is behind a Cloudflare bot check, so automated sync isn't possible.
+- **TMDB**: metadata, posters, where to stream, and similar/recommended titles.
+- **Friends**: anyone with the link can recommend a title at `/recommend`; recs wait in an approval queue in `/admin`.
+
+Each night the recommender gathers candidates (TMDB neighbours of titles you rated ≥4★ or liked, weighted toward the last year, plus approved friend recs and your watchlist), scores them against your taste profile (genre and director/creator affinity, TMDB quality, and how well each friend's past picks landed), then has Claude choose the final ~30 and write a one-line reason for each. Without an Anthropic key it falls back to the heuristic order with template reasons.
+
+## Stack
+
+Next.js 16 (App Router, Cache Components) · Tailwind 4 · Drizzle ORM · Postgres on Neon (embedded PGlite locally) · Anthropic SDK · Vercel Cron · Vitest
+
+## Local development
 
 ```bash
+npm install
+cp .env.example .env.local   # fill in TMDB_API_KEY at minimum
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+With `DATABASE_URL` unset, the app uses an embedded Postgres (PGlite) in `.data/` and migrates it automatically. To sign in to `/admin` locally without GitHub, set `OWNER_GITHUB_LOGIN` and `DEV_OWNER_LOGIN` to the same login and visit `/api/auth/dev-login` (disabled in production).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+**No API keys?** `node scripts/mock-tmdb.mjs` starts a fake TMDB on port 4010 with a dozen titles. The `dev-mock` entry in `.claude/launch.json` runs it with the app on port 3001 using a separate database in `.data/e2e`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm test           # parsers, scoring, Claude re-rank (mocked)
+npm run lint
+npm run typecheck
+npm run build
+```
 
-## Learn More
+## Deploying (Vercel + Neon)
 
-To learn more about Next.js, take a look at the following resources:
+1. Create a Neon database and set `DATABASE_URL`, then run `npm run db:migrate`.
+2. Create a GitHub OAuth app with callback `https://<your-domain>/api/auth/callback`; set `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`, and `OWNER_GITHUB_LOGIN`.
+3. Set `SESSION_SECRET` (`openssl rand -base64 32`), `CRON_SECRET`, `TMDB_API_KEY`, `ANTHROPIC_API_KEY`, `LETTERBOXD_USERNAME`.
+4. Import the repo in Vercel. `vercel.json` schedules `/api/cron/sync` (every 6h) and `/api/cron/recs` (daily).
+5. Sign in at `/admin`, upload your Letterboxd export, import Serializd shows, and hit **Regenerate picks**.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+After changing `src/db/schema.ts`, run `npm run db:generate` and commit the new file in `drizzle/`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Layout
 
-## Deploy on Vercel
+```
+src/db/schema.ts          tables: titles, watches, watchlist, friend_recs, recommendations, dismissals, sync_runs, settings
+src/lib/tmdb.ts           TMDB client + resolveTitle (local cache of TMDB titles)
+src/lib/ingest/           Letterboxd RSS/CSV and Serializd parsers; store.ts writes them with dedupe
+src/lib/recs/             candidates + scoring (score.ts), Claude re-rank (rerank.ts), orchestration (generate.ts)
+src/app/actions.ts        server actions: friend form, imports, approve/reject, regenerate, quick actions
+src/app/api/cron/*        scheduled sync and generation (Bearer CRON_SECRET)
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Film and TV data from [TMDB](https://www.themoviedb.org). This product uses the TMDB API but is not endorsed or certified by TMDB.

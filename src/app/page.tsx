@@ -1,69 +1,154 @@
-import Image from "next/image";
+import Link from "next/link";
+import { Suspense } from "react";
+import { getRequestDb } from "@/db";
+import { isOwner } from "@/lib/auth";
+import { getFeed, getLastGenerated, type FeedSource, type FeedType } from "@/lib/queries";
+import { RecCard } from "@/components/RecCard";
 
-export default function Home() {
+const SOURCES: { key: FeedSource; label: string }[] = [
+  { key: "all", label: "Top picks" },
+  { key: "friends", label: "From friends" },
+  { key: "watchlist", label: "Watchlist" },
+];
+const TYPES: { key: FeedType; label: string }[] = [
+  { key: "all", label: "Everything" },
+  { key: "movie", label: "Films" },
+  { key: "tv", label: "TV" },
+];
+
+type Params = { source?: string; type?: string; on?: string };
+
+function href(current: Params, patch: Params) {
+  const next = { ...current, ...patch };
+  const sp = new URLSearchParams();
+  if (next.source && next.source !== "all") sp.set("source", next.source);
+  if (next.type && next.type !== "all") sp.set("type", next.type);
+  if (next.on) sp.set("on", next.on);
+  const s = sp.toString();
+  return s ? `/?${s}` : "/";
+}
+
+function Chip({ active, href, children }: { active: boolean; href: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <Link
+      href={href}
+      scroll={false}
+      className={`rounded-full border px-3 py-1 text-sm transition-colors ${
+        active ? "border-ink bg-ink text-bg" : "border-line text-muted hover:border-ink hover:text-ink"
+      }`}
+    >
+      {children}
+    </Link>
+  );
+}
+
+async function Feed({ searchParams }: { searchParams: Promise<Params> }) {
+  const params = await searchParams;
+  const source = (SOURCES.find((s) => s.key === params.source)?.key ?? "all") as FeedSource;
+  const type = (TYPES.find((t) => t.key === params.type)?.key ?? "all") as FeedType;
+  const db = await getRequestDb();
+  const [items, owner, generated] = await Promise.all([getFeed(db, source), isOwner(), getLastGenerated(db)]);
+
+  const typed = items.filter((i) => type === "all" || i.mediaType === type);
+  const providerCounts = new Map<string, number>();
+  for (const i of typed) for (const p of i.providers) providerCounts.set(p.name, (providerCounts.get(p.name) ?? 0) + 1);
+  const providers = [...providerCounts].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([n]) => n);
+  const shown = params.on ? typed.filter((i) => i.providers.some((p) => p.name === params.on)) : typed;
+  const current = { source, type, on: params.on };
+
+  return (
+    <>
+      <div className="mb-8 flex flex-col gap-3">
+        <div className="flex flex-wrap gap-2">
+          {SOURCES.map((s) => (
+            <Chip key={s.key} active={source === s.key} href={href(current, { source: s.key, on: undefined })}>
+              {s.label}
+            </Chip>
+          ))}
+          <span className="mx-1 hidden w-px bg-line sm:block" />
+          {TYPES.map((t) => (
+            <Chip key={t.key} active={type === t.key} href={href(current, { type: t.key, on: undefined })}>
+              {t.label}
+            </Chip>
+          ))}
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+        {providers.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-muted">Streaming on</span>
+            {providers.map((p) => (
+              <Chip key={p} active={params.on === p} href={href(current, { on: params.on === p ? undefined : p })}>
+                {p}
+              </Chip>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {shown.length ? (
+        <div className="grid grid-cols-2 gap-x-5 gap-y-9 sm:grid-cols-3 lg:grid-cols-5">
+          {shown.map((item) => (
+            <RecCard key={item.titleId} item={item} owner={owner} />
+          ))}
         </div>
-      </main>
+      ) : (
+        <EmptyState source={source} owner={owner} />
+      )}
+
+      {generated && source === "all" && (
+        <p className="mt-12 text-xs text-muted">
+          Picks refreshed {generated.toLocaleDateString("en-US", { month: "long", day: "numeric" })}.
+        </p>
+      )}
+    </>
+  );
+}
+
+function EmptyState({ source, owner }: { source: FeedSource; owner: boolean }) {
+  const text =
+    source === "friends"
+      ? "No friend recommendations waiting. Know something good?"
+      : source === "watchlist"
+        ? "Nothing from the watchlist yet."
+        : owner
+          ? "No picks yet. Import your Letterboxd export and generate recommendations from the admin page."
+          : "Fresh picks are on the way. In the meantime, recommend something!";
+  return (
+    <div className="card flex flex-col items-start gap-4 p-8">
+      <p className="font-display text-lg">{text}</p>
+      <Link href={owner && source === "all" ? "/admin" : "/recommend"} className="btn-primary">
+        {owner && source === "all" ? "Go to admin" : "Recommend a title"}
+      </Link>
     </div>
+  );
+}
+
+function FeedSkeleton() {
+  return (
+    <div className="grid grid-cols-2 gap-x-5 gap-y-9 sm:grid-cols-3 lg:grid-cols-5" aria-hidden>
+      {Array.from({ length: 10 }, (_, i) => (
+        <div key={i} className="flex flex-col gap-3">
+          <div className="aspect-[2/3] animate-pulse rounded-xl bg-surface-2" />
+          <div className="h-4 w-3/4 animate-pulse rounded bg-surface-2" />
+          <div className="h-3 w-1/2 animate-pulse rounded bg-surface-2" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function Home({ searchParams }: PageProps<"/">) {
+  return (
+    <>
+      <section className="mb-8 max-w-2xl">
+        <h1 className="font-display text-4xl font-semibold tracking-tight sm:text-5xl">What to watch next</h1>
+        <p className="mt-3 text-muted">
+          Picks drawn from my Letterboxd and Serializd diaries, similar titles on TMDB, and the things my friends keep
+          telling me to watch.
+        </p>
+      </section>
+      <Suspense fallback={<FeedSkeleton />}>
+        <Feed searchParams={searchParams as Promise<Params>} />
+      </Suspense>
+    </>
   );
 }

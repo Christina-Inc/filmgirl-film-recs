@@ -17,12 +17,25 @@ async function create(): Promise<DB> {
     return drizzle(neon(url), { schema }) as unknown as DB;
   }
   const { PGlite } = await import("@electric-sql/pglite");
+  const { mkdirSync } = await import("node:fs");
+  const dir = process.env.PGLITE_DIR ?? ".data/pglite";
+  mkdirSync(dir, { recursive: true });
   const { drizzle } = await import("drizzle-orm/pglite");
   const { migrate } = await import("drizzle-orm/pglite/migrator");
-  const client = new PGlite(process.env.PGLITE_DIR ?? ".data/pglite");
+  const client = new PGlite(dir);
   const db = drizzle(client, { schema });
   await migrate(db, { migrationsFolder: "drizzle" });
   return db as unknown as DB;
+}
+
+/**
+ * For pages and server components: marks the render as request-time first, so
+ * database reads never run during the build's prerender.
+ */
+export async function getRequestDb(): Promise<DB> {
+  const { connection } = await import("next/server");
+  await connection();
+  return getDb();
 }
 
 export function getDb(): Promise<DB> {
